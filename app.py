@@ -1,9 +1,17 @@
 import json
 from pathlib import Path
 
-from flask import Flask, jsonify
+from flask import Flask, jsonify, request
+
 
 app = Flask(__name__)
+
+import os
+from pymongo import MongoClient
+
+client = MongoClient(os.getenv("MONGO_URI", "mongodb://localhost:27017/"))
+db = client["todo_db"]
+todo_collection = db["items"]
 
 # Backend data file, located next to this script
 DATA_FILE = Path(__file__).parent / "data.json"
@@ -21,6 +29,21 @@ def api():
         return jsonify({"error": "Data file contains invalid JSON"}), 500
 
     return jsonify(data)
+
+@app.route("/submittodoitem", methods=["POST"])
+def submit_todo_item():
+    data = request.get_json(silent=True) or request.form
+    item_name = data.get("itemName")
+    item_description = data.get("itemDescription")
+
+    if not item_name or not item_description:
+        return jsonify({"error": "itemName and itemDescription are required"}), 400
+
+    todo_collection.insert_one({
+        "itemName": item_name,
+        "itemDescription": item_description
+    })
+    return jsonify({"message": "To-Do item saved"}), 201
 
 
 if __name__ == "__main__":
